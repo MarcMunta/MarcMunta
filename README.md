@@ -27,7 +27,7 @@ Planificador de reparto en frío para una distribuidora de comida perecedera. Co
 - Comparado con otros 5 métodos en 30 escenarios: gana en 29.
 - Python · FastAPI · DuckDB · React · TypeScript
 
-**[Abrir demo ↗](https://marcmunta.github.io/Proyecto-1/)** · [Ver código](https://github.com/MarcMunta/Proyecto-1)
+**[Abrir demo →](https://marcmunta.github.io/Proyecto-1/)** · [Ver código](https://github.com/MarcMunta/Proyecto-1)
 
 <sub>fig. 1 · Las 46 rutas de Rutia sobre las provincias; en color, los pulsos que salen de Mataró.</sub>
 
@@ -49,7 +49,7 @@ Sistema de apoyo a la decisión que evalúa dónde instalar un centro de datos e
 - Capas Bronze, Silver y Gold en DuckDB; REData y Open-Meteo en vivo.
 - Python · DuckDB · React · TypeScript · MapLibre
 
-**[Abrir demo ↗](https://marcmunta.github.io/Proyecto-3/)** · [Ver código](https://github.com/MarcMunta/Proyecto-3)
+**[Abrir demo →](https://marcmunta.github.io/Proyecto-3/)** · [Ver código](https://github.com/MarcMunta/Proyecto-3)
 
 <sub>fig. 2 · Los 28 municipios que puntúa el mapa CPD. La altura es la puntuación; en color, los 12 viables.</sub>
 
@@ -71,7 +71,7 @@ Storefront editorial para una marca de básicos urbanos, construido como product
 - Publicado en GitHub Pages con typecheck, build y flujo responsive validados.
 - React · TypeScript · Supabase
 
-**[Abrir demo ↗](https://marcmunta.github.io/Klime/)**
+**[Abrir demo →](https://marcmunta.github.io/Klime/)**
 
 <sub>fig. 3 · Una prenda del catálogo de Klime.</sub>
 

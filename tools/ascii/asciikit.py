@@ -52,8 +52,11 @@ def instance(source: Path, weight: int) -> TTFont:
 
 
 def font_bytes(font: TTFont, flavor: str | None = None) -> bytes:
+    # Keep head.modified as shipped, so the same input gives the same bytes
+    # and a rebuild does not churn every SVG.
     buffer = io.BytesIO()
     font.flavor = flavor
+    font.recalcTimestamp = False
     font.save(buffer)
     return buffer.getvalue()
 
@@ -61,7 +64,7 @@ def font_bytes(font: TTFont, flavor: str | None = None) -> bytes:
 def subset_woff2(font: TTFont, text: str) -> bytes:
     """A woff2 holding only the characters a figure uses; the name table (and
     with it the font's copyright and OFL notice) is kept."""
-    clone = TTFont(io.BytesIO(font_bytes(font)))
+    clone = TTFont(io.BytesIO(font_bytes(font)), recalcTimestamp=False)
     options = ft_subset.Options()
     options.name_IDs = ['*']
     options.name_languages = ['*']

@@ -27,7 +27,7 @@ A cold-chain delivery planner for a perishable-food distributor. It turns the co
 - Benchmarked against 5 other methods in 30 scenarios: wins 29.
 - Python · FastAPI · DuckDB · React · TypeScript
 
-**[Open demo ↗](https://marcmunta.github.io/Proyecto-1/)** · [View code](https://github.com/MarcMunta/Proyecto-1)
+**[Open demo →](https://marcmunta.github.io/Proyecto-1/)** · [View code](https://github.com/MarcMunta/Proyecto-1)
 
 <sub>fig. 1 · Rutia’s 46 routes over the provinces; in colour, the pulses leaving Mataró.</sub>
 
@@ -49,7 +49,7 @@ A decision-support system that evaluates where to build a data centre in Spain: 
 - Bronze, Silver, and Gold layers in DuckDB; live REData and Open-Meteo.
 - Python · DuckDB · React · TypeScript · MapLibre
 
-**[Open demo ↗](https://marcmunta.github.io/Proyecto-3/)** · [View code](https://github.com/MarcMunta/Proyecto-3)
+**[Open demo →](https://marcmunta.github.io/Proyecto-3/)** · [View code](https://github.com/MarcMunta/Proyecto-3)
 
 <sub>fig. 2 · The 28 municipalities scored by the data-centre map. Height is the score; in colour, the 12 viable ones.</sub>
 
@@ -71,7 +71,7 @@ An editorial storefront for an urban essentials brand, built as a usable product
 - Published on GitHub Pages with typecheck, build, and responsive flow validation.
 - React · TypeScript · Supabase
 
-**[Open demo ↗](https://marcmunta.github.io/Klime/)**
+**[Open demo →](https://marcmunta.github.io/Klime/)**
 
 <sub>fig. 3 · A garment from the Klime catalogue.</sub>
 

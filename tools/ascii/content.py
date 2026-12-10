@@ -32,7 +32,7 @@ LANGS = {
         'nav': ('<b>ES</b>', '<a href="./README.ca.md">CA</a>', '<a href="./README.en.md">EN</a>'),
         'intro': 'Construyo software que se puede abrir y probar. Curso el Máster en IA y Big Data en STUCOM, después de DAM y DAW. Todo lo de abajo tiene una demo publicada, y cada figura está dibujada con los mismos puntos que mi [portfolio]({portfolio}).',
         'h_work': 'Trabajo seleccionado',
-        'demo': 'Abrir demo ↗', 'code': 'Ver código', 'team': 'en equipo',
+        'demo': 'Abrir demo →', 'code': 'Ver código', 'team': 'en equipo',
         'projects': {
             'rutia': ('01 · Rutia', 'Máster IA & Big Data · proyecto 1',
                       'Planificador de reparto en frío para una distribuidora de comida perecedera. Convierte su base de datos en un plan de producción, rutas por carretera y el seguimiento de cada camión hasta la entrega.',
@@ -96,7 +96,7 @@ LANGS = {
         'nav': ('<a href="./README.md">ES</a>', '<b>CA</b>', '<a href="./README.en.md">EN</a>'),
         'intro': 'Construeixo software que es pot obrir i provar. Curso el Màster en IA i Big Data a STUCOM, després de DAM i DAW. Tot el que hi ha a sota té una demo publicada, i cada figura està dibuixada amb els mateixos punts que el meu [portfolio]({portfolio}).',
         'h_work': 'Treball seleccionat',
-        'demo': 'Obrir demo ↗', 'code': 'Veure codi', 'team': 'en equip',
+        'demo': 'Obrir demo →', 'code': 'Veure codi', 'team': 'en equip',
         'projects': {
             'rutia': ('01 · Rutia', 'Màster IA & Big Data · projecte 1',
                       'Planificador de repartiment en fred per a una distribuïdora de menjar perible. Converteix la seva base de dades en un pla de producció, rutes per carretera i el seguiment de cada camió fins a l’entrega.',
@@ -160,7 +160,7 @@ LANGS = {
         'nav': ('<a href="./README.md">ES</a>', '<a href="./README.ca.md">CA</a>', '<b>EN</b>'),
         'intro': "I build software you can open and try. I'm studying the AI & Big Data Master's at STUCOM, after DAM and DAW (cross-platform and web application development). Everything below has a published demo, and every figure is drawn with the same points as my [portfolio]({portfolio}).",
         'h_work': 'Selected work',
-        'demo': 'Open demo ↗', 'code': 'View code', 'team': 'team project',
+        'demo': 'Open demo →', 'code': 'View code', 'team': 'team project',
         'projects': {
             'rutia': ('01 · Rutia', "AI & Big Data Master's · project 1",
                       'A cold-chain delivery planner for a perishable-food distributor. It turns the company database into a production schedule, road routes, and the follow-up of every truck until delivery.',
