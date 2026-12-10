@@ -1,0 +1,7 @@
+# python tools/ascii/build.py --portfolio <path to MarcMunta/Portfolio>
+# Also needs Node 20+ (reads the portfolio figures) and a built portfolio (its JetBrains Mono).
+numpy
+scipy
+pillow
+fonttools
+brotli
