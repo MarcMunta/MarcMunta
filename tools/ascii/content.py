@@ -247,9 +247,11 @@ def poster(lang: str, key: str, link: str) -> str:
     sources = [(phone, '-tall')]
     if key in ('cpd', 'klime'):
         sources = [(f'{phone} and {dark}', '-tall-dark'), (phone, '-tall'), (dark, '-dark')]
-    return (f'<a href="{link}"><picture>\n'
+    # Inside a <p> the whole of it is one HTML block. Without it, Markdown ends
+    # the paragraph at <source> and GitHub is left with an empty <picture>.
+    return (f'<p><a href="{link}"><picture>\n'
             + ''.join(f'  <source media="{media}" srcset="{name}{end}.svg">\n' for media, end in sources)
-            + f'  <img alt="{alt(lang, key)}" src="{name}.svg" width="100%">\n</picture></a>')
+            + f'  <img alt="{alt(lang, key)}" src="{name}.svg" width="100%">\n</picture></a></p>')
 
 
 def timeline(items) -> str:
