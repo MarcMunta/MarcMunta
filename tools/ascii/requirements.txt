@@ -1,5 +1,7 @@
 # python tools/ascii/build.py --portfolio <path to MarcMunta/Portfolio>
-# Also needs Node 20+ (reads the portfolio figures) and a built portfolio (its JetBrains Mono).
+# Also needs a built portfolio: the posters use its fonts.
+# figures.json.gz is redone with export_figures.mjs (Node 20+ and Playwright),
+# only when the portfolio's 3D figures change.
 numpy
 scipy
 pillow

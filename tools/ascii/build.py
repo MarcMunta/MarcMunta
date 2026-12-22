@@ -1,242 +1,204 @@
-"""Builds the profile README (ES/CA/EN) and its ASCII plates.
+"""Builds the profile README (ES/CA/EN) and its ASCII posters.
 
     python tools/ascii/build.py --portfolio ../../Portfolio
 
-Reads the portfolio's photo pipeline (scripts/gen_portrait.py), its figures
-(src/lib/ascii/forms.js, via export_figures.mjs) and its JetBrains Mono, and
-writes assets/ascii/*.svg plus README.md, README.ca.md and README.en.md.
+Prints the figures stored in figures.json.gz (see export_figures.mjs) with the
+portfolio's fonts, and writes assets/ascii/*.svg plus README.md, README.ca.md
+and README.en.md. Every poster has a wide and a tall version, and the ones on a
+light paper have a dark one too.
 """
 from __future__ import annotations
 
 import argparse
-import colorsys
-import importlib.util
-import json
-import math
-import os
-import subprocess
-import tempfile
+import base64
+import io
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
-from scipy import ndimage
 
 import asciikit as ak
-from svg import Plate, grid, THEMES
-from content import LANGS, readme
+from content import LANGS, alt, readme
+from svg import Plate
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 ASSETS = REPO / 'assets' / 'ascii'
-PORTRAIT_CHARS = " .,:;'^-_~=+*|/\\()<>#%@"
+
+# The paper of each poster by theme, and the lightness its figure was rendered
+# for. Vermilion and black work on both of GitHub's themes.
+PAPER = {
+    'hero': {'light': ('signal', 'signal')},
+    'rutia': {'light': ('night', 'night')},
+    'cpd': {'light': ('paper', 'paper'), 'dark': ('paper-dark', 'night')},
+    'klime': {'light': ('stone', 'stone'), 'dark': ('stone-dark', 'stone-dark')},
+    'contact': {'light': ('signal', 'signal')},
+}
 
 
-# ---------------------------------------------------------------- portrait
-def load_portrait(portfolio: Path):
-    spec = importlib.util.spec_from_file_location('gen_portrait', portfolio / 'scripts/gen_portrait.py')
-    gp = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gp)
-    x, y, side = gp.CROP
-    rgb = np.asarray(Image.open(gp.SOURCE).convert('RGB').crop((x, y, x + side, y + side)), dtype=float) / 255
-    mask, person = gp.subject_mask(rgb)
-    lum = rgb @ np.array([0.299, 0.587, 0.114])
-    # Local contrast tuned for ~80 columns: brows, eyes, nostrils and lips.
-    detail = lum + 1.1 * (lum - ndimage.gaussian_filter(lum, 5))
-    lo, hi = np.percentile(detail[mask > 0.5], [1.5, 99.4])
-    tone = np.clip((detail - lo) / (hi - lo), 0, 1)
-    edge = gp.edges(tone, mask, person)
-    return rgb, mask, tone, edge
+class Studio:
+    def __init__(self, portfolio: Path):
+        mono = ak.find_font(portfolio, 'JetBrains Mono')
+        text = ak.find_font(portfolio, 'Schibsted Grotesk')
+        slab = ak.find_font(portfolio, 'Special Gothic Expanded One')
+        self.faces = {'g': ak.Face(mono, 'JBM', 600, kern=False), 's': ak.Face(slab, 'SGE'),
+                      't': ak.Face(text, 'SCH', 400), 'b': ak.Face(text, 'SCB', 600)}
+        self.shapes = ak.shape_table(self.faces['g'])
+        self.figures = ak.load(HERE / 'figures.json.gz')
+        self.prints = {}
+
+    def art(self, name: str, turn: int | None = None) -> ak.Print:
+        if (name, turn) not in self.prints:
+            self.prints[name, turn] = ak.develop(self.figures[name], self.shapes, turn)
+        return self.prints[name, turn]
+
+    def turns(self, name: str) -> list:
+        return [self.art(name, n) for n in range(len(self.figures[name].get('turns', [])))]
+
+    def photo(self, name: str) -> str:
+        buffer = io.BytesIO()
+        ak.photo(self.figures[name]).save(buffer, 'WEBP', quality=72, method=6)
+        return 'data:image/webp;base64,' + base64.b64encode(buffer.getvalue()).decode()
+
+    def plate(self, width, height, key, lang, theme) -> Plate:
+        return Plate(width, height, PAPER[key][theme][0], alt(lang, key), self.faces)
 
 
-def portrait_rows(portrait, glyphs, cols, rows, theme):
-    rgb, mask, tone, edge = portrait
-    # Light paper inks the shadows; dark paper inks the light, with a steeper
-    # curve (as the site's shader) so the lit face keeps its features.
-    if theme == 'light':
-        ink = np.clip((1 - tone) + 0.3 * edge, 0, 1) * mask
-    else:
-        ink = np.clip(tone ** 1.8 + 0.18 * edge, 0, 1) * mask
-    out = ak.match_shapes(ink, glyphs.subset(PORTRAIT_CHARS), cols, rows, blur=0.9, tone_weight=12)
-    # Per-cell ink and photo colour, for the lens.
-    small = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((cols, rows), Image.BOX), dtype=float) / 255
-    cell_ink = small(ink)
-    colour = np.asarray(Image.fromarray((rgb * 255).astype(np.uint8)).resize((cols, rows), Image.BOX), dtype=float) / 255
-    return out, cell_ink, colour
+def button(p: Plate, x, y, label, size=19):
+    """The site's solid button; the whole poster is the link."""
+    h, pad, arrow = size * 2.45, size * 1.05, size * 0.62
+    w = p.faces['b'].width(label, size) + pad * 2 + arrow + size * 0.6
+    c = p.c
+    p.parts.append(f'<rect x="{x}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{c["ink"]}"/>')
+    p.text(x + pad, y + h / 2 + size * 0.35, label, size, 'b', fill=c['paper'])
+    ax, ay = x + w - pad - arrow, y + h / 2 + arrow / 2
+    p.parts.append(f'<path d="M{ax:.1f} {ay:.1f}l{arrow:.1f} {-arrow:.1f}m{-arrow * 0.8:.1f} 0h{arrow * 0.8:.1f}v{arrow * 0.8:.1f}" '
+                   f'fill="none" stroke="{c["paper"]}" stroke-width="{size * 0.11:.1f}"/>')
+    return w
 
 
-def lens_layer(plate, rows, cell_ink, colour, digits, x0, y0, size, line, theme):
-    """The portfolio's lens: under it the portrait reads as digits in the
-    photo's own colour."""
-    adv = size * 0.6
-    order = digits
-    for r, row in enumerate(rows):
-        runs, current, text = [], None, ''
-        start = None
-        for c, ch in enumerate(row):
-            if ch == ' ':
-                if text:
-                    runs.append((start, current, text)); text, current = '', None
-                continue
-            h, s, v = colorsys.rgb_to_hsv(*colour[r, c])
-            s = min(1, s * 1.35)
-            # Keep the photo's hue but hold the digits readable on the paper.
-            v = min(0.62, v * 0.78) if theme == 'light' else max(0.62, min(1, v * 1.15 + 0.08))
-            rr, gg, bb = colorsys.hsv_to_rgb(h, s, v)
-            q = lambda u: int(round(u * 15)) * 17
-            hexc = f'#{q(rr):02x}{q(gg):02x}{q(bb):02x}'
-            d = order[min(len(order) - 1, int(cell_ink[r, c] * len(order)))]
-            if hexc != current and text:
-                runs.append((start, current, text)); text = ''
-            if not text:
-                start = c
-            current = hexc
-            text += d
-        if text:
-            runs.append((start, current, text))
-        y = y0 + (r + 0.8) * line
-        for c, hexc, t in runs:
-            plate.text(x0 + c * adv, y, t, size, fill=hexc)
-
-
-def catmull(points):
-    """A closed Catmull-Rom loop through `points`, as an SVG path."""
+def loop(points) -> str:
+    """A closed Catmull-Rom curve through `points`, as an SVG path."""
     n = len(points)
-    d = f'M{points[0][0]:.1f},{points[0][1]:.1f}'
+    d = f'M{points[0][0]:.0f},{points[0][1]:.0f}'
     for i in range(n):
-        p0, p1, p2, p3 = points[i - 1], points[i], points[(i + 1) % n], points[(i + 2) % n]
-        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
-        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
-        d += f' C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}'
+        a, b, c, e = points[i - 1], points[i], points[(i + 1) % n], points[(i + 2) % n]
+        one = (b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6)
+        two = (c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6)
+        d += f'C{one[0]:.0f},{one[1]:.0f} {two[0]:.0f},{two[1]:.0f} {c[0]:.0f},{c[1]:.0f}'
     return d + 'Z'
 
 
-def hero(lang, theme, portrait, glyphs, digits, fonts):
-    t = LANGS[lang]['hero']
-    W, H = 1000, 500
-    p = Plate(W, H, theme, t['alt'])
+def lens(art: ak.Print, x, y, advance, data, radius):
+    """The lens circles the middle of the face, over eyes, nose and mouth."""
+    rows, cols = np.nonzero(art.glyph[: int(art.shape[0] * 0.72)] != ' ')
+    left, right = np.percentile(cols, [6, 94])
+    top, bottom = rows.min(), art.shape[0] * 0.72
+    at = lambda u, v: (x + (left + (right - left) * u) * advance, y + (top + (bottom - top) * v) * advance * 16 / 9)
+    path = loop([at(0.33, 0.64), at(0.5, 0.61), at(0.68, 0.64), at(0.62, 0.82), at(0.5, 0.95), at(0.38, 0.82)])
+    return dict(data=data, path=path, radius=radius)
+
+
+def hero(s: Studio, lang, theme, tall):
+    t, tone = LANGS[lang]['hero'], PAPER['hero'][theme][1]
+    if tall:
+        p = s.plate(600, 878, 'hero', lang, theme)
+        art, advance = s.art(f'portrait-narrow/{tone}'), 600 / 88
+        x, y, radius = 0, 8, 62
+        photo = s.photo('portrait-narrow/photo')
+    else:
+        p = s.plate(1000, 500, 'hero', lang, theme)
+        art, advance = s.art(f'portrait/{tone}'), 560 / 118
+        x, y, radius = 440, -5, 50
+        photo = s.photo('portrait/photo')
+    p.figure(art, x, y, advance, seed=3, lens=lens(art, x, y, advance, photo, radius))
     c = p.c
-    p.frame()
-    cols, rows = 92, 44
-    size = 7.6
-    line = size * ak.LINE
-    adv = size * ak.ADVANCE
-    x0, y0 = 44, 34
-    out, cell_ink, colour = portrait_rows(portrait, glyphs, cols, rows, theme)
-
-    # Lens path: a slow loop over the eyes, nose and mouth.
-    fx = lambda u: x0 + u * cols * adv
-    fy = lambda v: y0 + v * rows * line
-    # A slow orbit round the head that leaves the eyes clear most of the time.
-    loop = [(0.30, 0.34), (0.50, 0.17), (0.70, 0.34), (0.68, 0.60), (0.50, 0.80), (0.32, 0.60)]
-    path = catmull([(fx(u), fy(v)) for u, v in loop])
-    R = 40
-    motion = f'<animateMotion path="{path}" dur="16s" begin="2.6s" repeatCount="indefinite" rotate="0"/>'
-    grow = '<set attributeName="r" to="{r}" begin="2.6s"/>'
-    p.defs.append(f'<clipPath id="lc"><circle r="0">{grow.format(r=R)}{motion}</circle></clipPath>')
-    p.defs.append(f'<mask id="lm"><rect width="{W}" height="{H}" fill="#fff"/>'
-                  f'<circle class="lens" r="0" fill="#000">{grow.format(r=R)}{motion}</circle></mask>')
-
-    p.parts.append('<g mask="url(#lm)">')
-    grid(p, out, x0, y0, size, line, start=0.15, step=0.03)
-    p.parts.append('</g><g class="lens" clip-path="url(#lc)">')
-    lens_layer(p, out, cell_ink, colour, digits, x0, y0, size, line, theme)
-    p.parts.append('</g>')
-    p.parts.append(f'<circle class="lens" r="0" fill="none" stroke="{c["signal"]}" stroke-width="1.2">'
-                   f'{grow.format(r=R)}{motion}</circle>')
-
-    # Caption, in the portfolio's figure style.
-    p.text(x0, H - 24, 'fig. 0', 11.5, fill=c['signal_text'])
-    n = sum(1 for row in out for ch in row if ch != ' ')
-    p.text(x0 + 7 * 11.5 * 0.6, H - 24, t['caption'].format(n=f'{n:,}'.replace(',', t['thousands'])), 11.5, fill=c['muted'])
-
-    # Copy column.
-    X = 500
-    p.parts.append(f'<rect x="{X}" y="62" width="8" height="8" fill="{c["signal"]}"/>')
-    p.text(X + 16, 70, t['kicker'], 12.5, fill=c['soft'])
-    import random
-    rnd = random.Random(3)
-    for k, name in enumerate(t['name']):
-        y = 136 + k * 58
-        for f in range(3):
-            noise = ''.join(ch if ch == ' ' else rnd.choice('#%@*+=-:01') for ch in name)
-            a, b = 0.1 + f * 0.11, 0.21 + f * 0.11
-            p.text(X - 3, y, noise, 52, 'n', bold=True, fill=c['muted'],
-                   extra=f' letter-spacing="-2" style="animation-delay:{a + k * 0.12:.2f}s,{b + k * 0.12:.2f}s"')
-        p.text(X - 3, y, name, 52, 'f', bold=True, extra=f' letter-spacing="-2" style="animation-delay:{0.43 + k * 0.12:.2f}s"')
-    p.text(X, 236, t['role'], 15, fill=c['signal_text'])
-    for k, l in enumerate(t['thesis']):
-        p.text(X, 276 + k * 21, l, 14, fill=c['ink'])
-    y = 276 + len(t['thesis']) * 21 + 26
-    p.parts.append(f'<line x1="{X}" x2="{W - 40}" y1="{y - 17}" y2="{y - 17}" stroke="{c["rule"]}"/>')
-    for k, (label, value) in enumerate(t['info']):
-        yy = y + k * 23
-        p.text(X, yy, label, 12.5, fill=c['muted'])
-        p.text(X + 92, yy, value, 12.5, fill=c['ink'])
-    last = t['info'][-1][1]
-    p.text(X + 92 + len(last) * 12.5 * 0.6 + 3, y + (len(t['info']) - 1) * 23, '_', 12.5, 'caret', fill=c['signal'])
-    return p.render(fonts)
+    if tall:
+        p.parts.append(f'<rect x="28" y="29" width="9" height="18" fill="{c["light"]}"/>')
+        p.text(49, 46, t['status'], 23, 'b')
+        p.lines(28, 672, t['name'], 57, 0.98, face='s', fill=c['title'], tracking=-0.022)
+        p.lines(28, 780, t['narrow'], 27, 1.3, fill=c['ink'])
+        return p
+    p.parts.append(f'<rect x="36" y="37" width="7" height="14" fill="{c["light"]}"/>')
+    p.text(53, 50, t['status'], 17, 'b')
+    p.lines(34, 246, t['name'], 63, 0.97, face='s', fill=c['title'], tracking=-0.022)
+    p.text(36, 348, t['role'], 19, 'b')
+    p.lines(36, 378, t['thesis'], 20.5, 1.3)
+    return p
 
 
-def figure(key, theme, figs, glyphs, fonts, cols, rows, size, alt, fill=0.9, gain=1.0, pad=(2, 1)):
-    f = figs[key]
-    out, accent = ak.raster_figure(f['points'], cols, rows, f['extent'], f['gain'] * gain, glyphs, fill=fill)
-    out, accent = ak.trim(*ak.despeckle(out, accent), pad=pad)
-    rows, cols = len(out), len(out[0])
-    line = size * ak.LINE
-    W = cols * size * ak.ADVANCE + 64
-    H = rows * line + 52
-    p = Plate(W, H, theme, alt)
-    p.frame()
-    grid(p, out, 32, 26, size, line, accent=accent, start=0.1, step=0.03, seed=len(key))
-    return p.render(fonts)
+def project(s: Studio, key, lang, theme, tall):
+    name = f'{key}/{PAPER[key][theme][1]}'
+    facts, art, turns = LANGS[lang]['data'][key], s.art(name), s.turns(name)
+    rows, cols = art.shape
+    if tall:
+        p = s.plate(600, 640, key, lang, theme)
+        height = 486
+        advance = min(600 / 124, height / rows * 9 / 16)
+        p.figure(art, (600 - cols * advance) / 2, 14, advance, turns=turns, seed=len(key))
+        c = p.c
+        p.parts.append(f'<rect x="28" y="520" width="544" height="3" fill="{c["rule"]}"/>')
+        widths = [max(p.faces['s'].width(v, 44, -0.03), p.faces['t'].width(l, 24)) for v, l in facts]
+        gap = (544 - sum(widths)) / 2
+        x = 28
+        for (value, label), width in zip(facts, widths):
+            p.text(x, 575, value, 44, 's', fill=c['title'], tracking=-0.03)
+            p.text(x, 609, label, 24, fill=c['soft'])
+            x += width + gap
+        return p
+    p = s.plate(1000, 470, key, lang, theme)
+    advance = 470 / rows * 9 / 16
+    x = 1000 - cols * advance - (4 if key != 'klime' else 70)
+    p.figure(art, x, 0, advance, turns=turns, seed=len(key))
+    for n, (value, label) in enumerate(facts):
+        y = 104 + n * 142
+        p.text(34, y, value, 66, 's', fill=p.c['title'], tracking=-0.03)
+        p.text(37, y + 34, label, 22, fill=p.c['soft'])
+    return p
+
+
+def contact(s: Studio, lang, theme, tall):
+    t, art = LANGS[lang], s.art(f'signature/{PAPER["contact"][theme][1]}')
+    rows, cols = art.shape
+    ask = t['ask']
+    if tall:
+        p = s.plate(600, 430 + len(ask) * 57 + 122, 'contact', lang, theme)
+        advance = 540 / cols
+        p.figure(art, 30, -18, advance, seed=5)
+        p.lines(28, 484, ask, 58, 0.98, face='s', fill=p.c['title'], tracking=-0.024)
+        button(p, 28, 484 + (len(ask) - 1) * 57 + 32, t['go'], 25)
+        return p
+    p = s.plate(1000, 400, 'contact', lang, theme)
+    advance = 470 / cols
+    p.figure(art, 515, (400 - rows * advance * 16 / 9) / 2, advance, seed=5)
+    p.lines(34, 104, ask, 58, 0.98, face='s', fill=p.c['title'], tracking=-0.024)
+    button(p, 36, 318, t['go'])
+    return p
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--portfolio', default=str(REPO.parent.parent.parent / 'Portfolio'))
-    args = ap.parse_args()
-    portfolio = Path(args.portfolio).resolve()
-
-    source = ak.find_font(portfolio)
-    regular, bold = ak.instance(source, 400), ak.instance(source, 700)
-    fonts = (lambda s: ak.subset_woff2(regular, s), lambda s: ak.subset_woff2(bold, s))
-    glyphs = ak.GlyphSet(regular, 9, round(9 * ak.LINE / ak.ADVANCE))
-    dg = glyphs.subset(ak.DIGITS)
-    digits = ''.join(np.array(list(dg.chars))[np.argsort(dg.cover)])
-
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp) / 'figures.json'
-        # Rutia is drawn from above: the site's tilt reads as depth in motion,
-        # but a still image needs the peninsula's own outline.
-        env = {**os.environ, 'FIGURES': 'rutia,cpd,klime,signature', 'POSE': 'rutia=0:0'}
-        subprocess.run(['node', str(HERE / 'export_figures.mjs'), str(portfolio), str(out), '16000'],
-                       check=True, capture_output=True, env=env)
-        figs = json.loads(out.read_text())
-
+    s = Studio(Path(ap.parse_args().portfolio).resolve())
     ASSETS.mkdir(parents=True, exist_ok=True)
-    portrait = load_portrait(portfolio)
-    written = []
-    for theme in THEMES:
-        for lang in LANGS:
-            (ASSETS / f'hero-{lang}-{theme}.svg').write_text(hero(lang, theme, portrait, glyphs, digits, fonts), encoding='utf8')
-            written.append(f'hero-{lang}-{theme}.svg')
-        specs = {
-            'rutia': dict(cols=104, rows=46, size=8, fill=0.97, gain=1.25),
-            'cpd': dict(cols=84, rows=36, size=9.6, fill=0.92, pad=(2, 3)),
-            'klime': dict(cols=72, rows=34, size=10, fill=0.9),
-            'signature': dict(cols=84, rows=26, size=9.6, fill=0.86),
-        }
-        for key, s in specs.items():
-            alt = LANGS['en']['alts'][key]
-            (ASSETS / f'{key}-{theme}.svg').write_text(figure(key, theme, figs, glyphs, fonts, **s, alt=alt), encoding='utf8')
-            written.append(f'{key}-{theme}.svg')
+    written = {}
     for lang, data in LANGS.items():
+        for key in PAPER:
+            for theme in PAPER[key]:
+                for tall in (False, True):
+                    make = {'hero': hero, 'contact': contact}.get(key)
+                    plate = make(s, lang, theme, tall) if make else project(s, key, lang, theme, tall)
+                    name = f'{key}-{lang}{"-tall" * tall}{"-dark" * (theme == "dark")}.svg'
+                    (ASSETS / name).write_text(plate.render(), encoding='utf8', newline='\n')
+                    written[name] = (ASSETS / name).stat().st_size
         (REPO / data['file']).write_text(readme(lang), encoding='utf8', newline='\n')
-        written.append(data['file'])
-    for name in written:
-        path = ASSETS / name if name.endswith('.svg') else REPO / name
-        print(f'{path.stat().st_size / 1024:7.1f} KB  {name}')
+    # Everything in this folder is generated: what this run did not write is old.
+    for path in ASSETS.glob('*.svg'):
+        if path.name not in written:
+            path.unlink()
+    for name, size in written.items():
+        if '-es' in name:
+            print(f'{size / 1024:7.1f} KB  {name}')
+    print(f'{len(written)} posters, {sum(written.values()) / 1024 / 1024:.2f} MB')
 
 
 if __name__ == '__main__':
