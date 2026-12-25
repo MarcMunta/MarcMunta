@@ -1,0 +1,4 @@
+# python tools/film/build.py needs nothing else.
+# To film again: Pillow for encode.py; Node 20+, Playwright's Chromium and a
+# built copy of MarcMunta/Portfolio for record.mjs.
+pillow
